@@ -19,6 +19,8 @@ export function buildBackup(state) {
     foods: state.foods || [],
     trackers: state.trackers || [],
     cycle: state.cycle || undefined,
+    weights: state.weights || {},
+    wallet: state.wallet || undefined,
   };
 }
 

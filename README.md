@@ -32,6 +32,12 @@ npm run build
 npm run preview
 ```
 
+Tests cover scoring, streaks, the Sparks economy, backup and payment verification:
+
+```bash
+npm test
+```
+
 ## What's inside
 
 A **daily wellness score** (0–100) blends five pillars — hydration, sleep, movement, nutrition and mood — each weighted and capped so a balanced day always wins. The animated ring counts up and the little pillar bars show where the points came from.

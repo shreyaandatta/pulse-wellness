@@ -39,6 +39,17 @@ export function verifyOrderPayment(orderId, paymentId, signature) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// Which pack an order paid for. The payment signature covers only the order and
+// payment ids, so the pack and the buyer must come from the order itself, as
+// api/create-spark-order.js wrote it, and never from the browser's request.
+// Returns the pack definition, or null if the order is not this user's.
+export function packForOrder(order, userId) {
+  const def = Object.hasOwn(SPARK_PACKS, order?.notes?.pack ?? '') ? SPARK_PACKS[order.notes.pack] : null;
+  if (!def || !userId || order.notes.user_id !== userId) return null;
+  if (Number(order.amount) !== def.amount || order.currency !== 'INR') return null;
+  return def;
+}
+
 // True only when every secret needed to actually charge is present. The
 // functions return a clear 503 otherwise, and the frontend stays in demo mode.
 export const billingConfigured = Boolean(

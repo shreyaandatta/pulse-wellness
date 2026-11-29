@@ -1,13 +1,14 @@
 // POST /api/verify-spark-order
-// Body: { pack, orderId, paymentId, signature }
+// Body: { orderId, paymentId, signature }
 // Auth: Supabase access token in the Authorization header.
 //
-// Confirms the Razorpay payment signature is genuine, then credits the Sparks
+// Confirms the Razorpay payment signature is genuine, reads the order back from
+// Razorpay to learn who bought which pack, then credits the Sparks
 // to the user's *server-authoritative* wallet (deduped by payment id) and returns
 // the fresh wallet. The signature check is what stops crediting without paying;
 // crediting on the server (not the client) is what stops a tampered client from
 // granting itself a pack it never bought.
-import { getUser, getJson, json, SPARK_PACKS, verifyOrderPayment, billingConfigured } from '../server/razorpay.js';
+import { getUser, getJson, json, razorpay, packForOrder, verifyOrderPayment, billingConfigured } from '../server/razorpay.js';
 import { loadWallet, saveWallet, isPlusUser, syncEarns } from '../server/sparks.js';
 import { creditPurchase } from '../src/lib/economy.js';
 
@@ -18,13 +19,19 @@ export default async function handler(req, res) {
   const user = await getUser(req);
   if (!user) return json(res, 401, { error: 'Please sign in.' });
 
-  const { pack, orderId, paymentId, signature } = await getJson(req);
-  const def = SPARK_PACKS[pack];
-  if (!def) return json(res, 400, { error: 'Unknown pack.' });
-
+  const { orderId, paymentId, signature } = await getJson(req);
   if (!verifyOrderPayment(orderId, paymentId, signature)) {
     return json(res, 400, { error: 'Payment could not be verified.' });
   }
+
+  let def;
+  try {
+    def = packForOrder(await razorpay.orders.fetch(orderId), user.id);
+  } catch (e) {
+    console.error('verify-spark-order fetch failed:', e?.error || e?.message || e);
+    return json(res, 502, { error: 'Payment received but could not be confirmed yet. Please try again.' });
+  }
+  if (!def) return json(res, 400, { error: 'This payment does not belong to your account.' });
 
   try {
     const plus = await isPlusUser(user.id);
